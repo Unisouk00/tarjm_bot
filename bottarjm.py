@@ -30,8 +30,7 @@ def handle(message):
         ar = translate(text, "en|ar")
         bot.reply_to(message, f"عربي: {ar}")
 
-# هذا هو الـ webhook تاع Render
-@app.route('/' + TOKEN, methods=['POST'])
+@app.route('/webhook', methods=['POST'])
 def webhook():
     json_str = request.get_data().decode('UTF-8')
     update = telebot.types.Update.de_json(json_str)
@@ -41,6 +40,3 @@ def webhook():
 @app.route('/')
 def index():
     return "البوت يخدم!"
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
