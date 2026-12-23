@@ -1,5 +1,5 @@
-pyTelegramBotAPI
-Flask
-requests
-gunicorn
-deep-translator
+Flask>=3.0,<4
+gunicorn>=22,<24
+python-telegram-bot>=21,<23
+deep-translator>=1.11,<2
+
