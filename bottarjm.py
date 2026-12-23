@@ -8,18 +8,30 @@ TOKEN = os.getenv("TOKEN", "").strip()
 bot = telebot.TeleBot(TOKEN, threaded=False)
 app = Flask(__name__)
 
-# حط ايميلك هنا، باش MyMemory يعطيك 50000 حرف في النهار
 EMAIL = "madjed.biskra@gmail.com"
 
+# 5 سيرفرات تاع ترجمة، إذا واحد حبس يجرب الآخر
+LIBRE_URLS = [
+    "https://translate.argosopentech.com/translate",
+    "https://libretranslate.de/translate",
+    "https://translate.terraprint.co/translate",
+    "https://libretranslate.com/translate",
+    "https://translatium.com/translate",
+]
+
+HEADERS = {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"}
+
 def translate_one(chunk, src, dest):
-    # المحاولة 1: Lingva
-    try:
-        url = f"https://lingva.ml/api/v1/{src}/{dest}/{quote(chunk)}"
-        data = requests.get(url, timeout=15).json()
-        if "translation" in data and data["translation"]:
-            return data["translation"]
-    except Exception as e:
-        print("Lingva failed:", e)
+    # المحاولة 1: نجربو سيرفرات Libre واحد ورا واحد
+    for url in LIBRE_URLS:
+        try:
+            data = requests.post(url, json={"q": chunk, "source": src, "target": dest, "format": "text"}, headers=HEADERS, timeout=15).json()
+            if "translatedText" in data and data["translatedText"]:
+                print("ترجم بـ:", url)
+                return data["translatedText"]
+        except Exception as e:
+            print("Libre فشل:", url, e)
+            continue
 
     # المحاولة 2: MyMemory بالايميل
     try:
@@ -27,6 +39,7 @@ def translate_one(chunk, src, dest):
         data = requests.get(url, timeout=15).json()
         t = data['responseData']['translatedText']
         if t and "WARNING" not in t and "YOU USED" not in t:
+            print("ترجم بـ MyMemory")
             return t
     except Exception as e:
         print("MyMemory failed:", e)
@@ -34,11 +47,9 @@ def translate_one(chunk, src, dest):
     return None
 
 def translate(word, src, dest):
-    # حماية: إذا النص أطول من 1000 حرف، نرفضوه باش ما ياكلش الحصة
     if len(word) > 1000:
         return "النص طويل بزاف، ابعث 1000 حرف برك (حوالي 10 سطور)"
 
-    # نقصمو النص الطويل لقطع صغار تاع 400 حرف
     chunks = []
     current = ""
     for w in word.split(" "):
@@ -77,9 +88,7 @@ def webhook():
                 bot.send_message(chat_id, f"انجليزي: {en}\nفرنسي: {fr}")
 
             else:
-                # إذا النص انجليزي ولا فرنسي، نترجموه للعربي
                 ar = translate(text, "en", "ar")
-                # إذا الترجمة خرجت انجليزي كيما دخلت، نجربو من الفرنسي
                 if ar.lower().strip() == text.lower().strip():
                     ar = translate(text, "fr", "ar")
                 bot.send_message(chat_id, f"عربي: {ar}")
