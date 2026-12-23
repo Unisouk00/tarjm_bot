@@ -4,6 +4,7 @@ import os
 from flask import Flask, request
 
 TOKEN = os.getenv("TOKEN", "").strip()
+print("TOKEN يبدا بـ:", TOKEN[:7] if TOKEN else "فارغ!")
 bot = telebot.TeleBot(TOKEN)
 app = Flask(__name__)
 
@@ -18,30 +19,36 @@ def translate(word, langpair):
 
 @bot.message_handler(commands=['start'])
 def start(message):
-    try:
-        bot.reply_to(message, "ابعثلي أي نص، وانا نترجمو ليك")
-    except Exception as e:
-        print("Reply error:", e)
+    print("وصلت رسالة /start من:", message.chat.id)
+    bot.send_message(message.chat.id, "ابعثلي أي نص، وانا نترجمو ليك")
+    print("رديت على /start")
 
 @bot.message_handler(func=lambda m: True)
 def handle(message):
+    print("وصلت رسالة عادية:", message.text)
     try:
         text = message.text.strip()
         if any('\u0600' <= c <= '\u06FF' for c in text):
             en = translate(text, "ar|en")
             fr = translate(text, "ar|fr")
-            bot.reply_to(message, f"انجليزي: {en}\nفرنسي: {fr}")
+            bot.send_message(message.chat.id, f"انجليزي: {en}\nفرنسي: {fr}")
         else:
             ar = translate(text, "en|ar")
-            bot.reply_to(message, f"عربي: {ar}")
+            bot.send_message(message.chat.id, f"عربي: {ar}")
+        print("رديت على الرسالة")
     except Exception as e:
         print("Handle error:", e)
 
 @app.route('/webhook', methods=['POST'])
 def webhook():
-    json_str = request.get_data().decode('UTF-8')
-    update = telebot.types.Update.de_json(json_str)
-    bot.process_new_updates([update])
+    try:
+        json_str = request.get_data().decode('UTF-8')
+        print("WEBHOOK وصل:", json_str[:300])
+        update = telebot.types.Update.de_json(json_str)
+        bot.process_new_updates([update])
+        print("UPDATE تعالج")
+    except Exception as e:
+        print("WEBHOOK ERROR:", e)
     return "OK", 200
 
 @app.route('/')
