@@ -4,8 +4,7 @@ import os
 from flask import Flask, request
 
 TOKEN = os.getenv("TOKEN", "").strip()
-print("TOKEN يبدا بـ:", TOKEN[:7] if TOKEN else "فارغ!")
-bot = telebot.TeleBot(TOKEN)
+bot = telebot.TeleBot(TOKEN, threaded=False)
 app = Flask(__name__)
 
 def translate(word, langpair):
@@ -17,36 +16,28 @@ def translate(word, langpair):
         print("Translate error:", e)
         return "ما قدرتش نترجم"
 
-@bot.message_handler(commands=['start'])
-def start(message):
-    print("وصلت رسالة /start من:", message.chat.id)
-    bot.send_message(message.chat.id, "ابعثلي أي نص، وانا نترجمو ليك")
-    print("رديت على /start")
-
-@bot.message_handler(func=lambda m: True)
-def handle(message):
-    print("وصلت رسالة عادية:", message.text)
-    try:
-        text = message.text.strip()
-        if any('\u0600' <= c <= '\u06FF' for c in text):
-            en = translate(text, "ar|en")
-            fr = translate(text, "ar|fr")
-            bot.send_message(message.chat.id, f"انجليزي: {en}\nفرنسي: {fr}")
-        else:
-            ar = translate(text, "en|ar")
-            bot.send_message(message.chat.id, f"عربي: {ar}")
-        print("رديت على الرسالة")
-    except Exception as e:
-        print("Handle error:", e)
-
 @app.route('/webhook', methods=['POST'])
 def webhook():
     try:
         json_str = request.get_data().decode('UTF-8')
-        print("WEBHOOK وصل:", json_str[:300])
         update = telebot.types.Update.de_json(json_str)
-        bot.process_new_updates([update])
-        print("UPDATE تعالج")
+        print("WEBHOOK وصل:", json_str[:200])
+        
+        if update.message and update.message.text:
+            chat_id = update.message.chat.id
+            text = update.message.text.strip()
+            print("نعالج رسالة:", text, "من:", chat_id)
+
+            if text == "/start":
+                bot.send_message(chat_id, "ابعثلي أي نص، وانا نترجمو ليك")
+            elif any('\u0600' <= c <= '\u06FF' for c in text):
+                en = translate(text, "ar|en")
+                fr = translate(text, "ar|fr")
+                bot.send_message(chat_id, f"انجليزي: {en}\nفرنسي: {fr}")
+            else:
+                ar = translate(text, "en|ar")
+                bot.send_message(chat_id, f"عربي: {ar}")
+            print("رديت!")
     except Exception as e:
         print("WEBHOOK ERROR:", e)
     return "OK", 200
